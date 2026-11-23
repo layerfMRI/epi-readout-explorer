@@ -97,34 +97,112 @@
   const bwToPos = (bw) => (1000 * Math.log(bw / cur.bwMin)) / Math.log(cur.bwMax / cur.bwMin);
   const posToBw = (pos) => cur.bwMin * Math.pow(cur.bwMax / cur.bwMin, pos / 1000);
 
+  const RANGES = { fov: [100, 300], matrix: [64, 256], teMax: 200 };
+  const setField = (id, v) => { const n = $(id); if (document.activeElement !== n) n.value = v; };
+
   function syncControls() {
     const { ro, seq, sel } = cur;
-    $("te").value = state.te;
-    $("teVal").textContent = `${ms(seq.te, 1)} ms`;
-    const th = $("teHint");
-    th.textContent = seq.teClamped
-      ? `Requested ${fmt(state.te, 1)} ms is below TE min = ${ms(seq.teMin, 1)} ms → using TE min`
-      : `TE min = ${ms(seq.teMin, 1)} ms · fill delay = ${ms(seq.fill, 2)} ms`;
-    th.classList.toggle("warn", seq.teClamped);
-
-    $("matrix").value = state.matrix;
-    $("matrixVal").textContent = `${state.matrix}`;
-    $("fov").value = state.fov;
-    $("fovVal").textContent = `${state.fov} mm`;
-    $("resHint").textContent = `Pixel size Δx = ${fmt(ro.dx, 2)} mm · BWmax = γ̄·Gmax·Δx = ${fmt(cur.absMax, 0)} Hz/Px`;
-
-    $("bw").value = bwToPos(sel.bw);
-    $("bwVal").textContent = `${fmt(sel.bw, 0)} Hz/Px`;
-    const req = Math.abs(sel.bw - state.bwTarget) > 0.5 ? `requested ${fmt(state.bwTarget, 0)} → ` : "";
-    $("bwHint").innerHTML = `${req}dwell ${fmt(sel.dwell, 1)} µs = ${sel.k} × 200 ns`;
-
-    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-checked", b.dataset.mode === state.mode));
-    $("modeHint").textContent = `slew ${HW.slew[state.mode]} T/m/s · Gmax ${HW.gMax} mT/m`;
+    setField("te", ms(seq.te, 1));
+    setField("fov", state.fov);
+    $("fovPhase").value = "100.0";
+    setField("matrix", state.matrix);
+    setField("bw", fmt(sel.bw, 0));
+    $("esOut").value = ms(ro.es, 2);
+    $("epiFactor").value = state.matrix;
+    $("mode").value = state.mode;
     $("accel").value = String(state.accel);
     $("pf").value = String(state.pf);
     $("strategy").value = state.strategy;
     $("ghost").checked = state.ghost;
+    $("voxBadge").textContent = `Acquisition: ${fmt(ro.dx, 2)}×${fmt(ro.dx, 2)} mm`;
+
+    const th = $("teHint");
+    th.textContent = seq.teClamped
+      ? `Requested ${fmt(state.te, 1)} ms is below TE min → set to ${ms(seq.teMin, 1)} ms`
+      : `Range ${ms(seq.teMin, 1)} … ${RANGES.teMax} ms · fill delay ${ms(seq.fill, 2)} ms`;
+    th.classList.toggle("warn", seq.teClamped);
+    $("resHint").textContent = `Pixel size Δx = FoV/N = ${fmt(ro.dx, 2)} mm → BWmax = γ̄·Gmax·Δx = ${fmt(cur.absMax, 0)} Hz/Px. ` +
+      `Measured lines: ${seq.linesMeasured} (${seq.linesBefore} before k-space centre).`;
+    const req = Math.abs(sel.bw - state.bwTarget) > 0.5 ? `Requested ${fmt(state.bwTarget, 0)} → nearest selectable. ` : "";
+    $("bwHint").textContent = `${req}Dwell ${fmt(sel.dwell, 1)} µs = ${sel.k} × 200 ns. ▲▼ step to the next selectable value; the strip shows all of them.`;
+    $("modeHint").textContent = `${modeName(state.mode)}: slew ${HW.slew[state.mode]} T/m/s · Gmax ${HW.gMax} mT/m`;
+
+    const st = ro.status === "ok" ? "" : ` · <span class="bad">${ro.reason}</span>`;
+    $("pstatus").innerHTML = `<span>TE <b>${ms(seq.te, 1)}</b> ms</span><span>BW <b>${fmt(ro.bw, 0)}</b> Hz/Px</span>` +
+      `<span>ES <b>${ms(ro.es, 2)}</b> ms</span><span>G <b>${fmt(ro.G, 1)}</b> mT/m</span>` +
+      `<span>${modeName(state.mode)}</span>${st}`;
   }
+
+  // ---- protocol-card tabs and spin boxes
+  let activeTab = "sequence";
+  function showTab(name) {
+    activeTab = name;
+    document.querySelectorAll(".ptabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
+    document.querySelectorAll(".ppage").forEach((pg) => pg.classList.toggle("on", pg.dataset.page === name));
+    if (name === "sequence" && cur) drawComb();
+  }
+
+  const SPINS = {
+    te: {
+      step(dir) {
+        const teNow = cur.seq.te / 1000;
+        state.te = Math.min(RANGES.teMax, Math.max(cur.seq.teMin / 1000, +(Math.round(teNow) + dir).toFixed(1)));
+        if (dir < 0 && teNow - 1 < cur.seq.teMin / 1000) state.te = cur.seq.teMin / 1000;
+      },
+      set(v) { state.te = Math.min(RANGES.teMax, v); },
+      teOnly: true,
+    },
+    fov: {
+      step(dir) { state.fov = Math.min(RANGES.fov[1], Math.max(RANGES.fov[0], state.fov + dir)); },
+      set(v) { state.fov = Math.min(RANGES.fov[1], Math.max(RANGES.fov[0], Math.round(v))); },
+    },
+    matrix: {
+      step(dir) { state.matrix = Math.min(RANGES.matrix[1], Math.max(RANGES.matrix[0], state.matrix + 2 * dir)); },
+      set(v) { state.matrix = Math.min(RANGES.matrix[1], Math.max(RANGES.matrix[0], Math.round(v / 2) * 2)); },
+    },
+    bw: {
+      step(dir) {
+        const okList = cur.comb.filter((r) => r.status === "ok").sort((a, b) => a.bw - b.bw);
+        const i = okList.findIndex((r) => r.k === cur.sel.k);
+        state.bwTarget = okList[Math.max(0, Math.min(okList.length - 1, i + dir))].bw;
+      },
+      set(v) { state.bwTarget = Math.max(1, v); },
+    },
+  };
+
+  function bindSpin(box) {
+    const key = box.dataset.spin, spec = SPINS[key], input = box.querySelector("input");
+    const apply = () => { if (!spec.teOnly) axisResetPending = true; render(); };
+    const commit = () => {
+      const v = parseFloat(String(input.value).replace(",", "."));
+      if (Number.isFinite(v)) { spec.set(v); apply(); }
+      input.blur();
+      syncControls();
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commit(); }
+      else if (e.key === "Escape") { input.blur(); syncControls(); }
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault(); spec.step(e.key === "ArrowUp" ? 1 : -1); apply(); forceSync(input);
+      }
+    });
+    input.addEventListener("blur", () => { if (input.dataset.dirty) { delete input.dataset.dirty; commit(); } });
+    input.addEventListener("input", () => { input.dataset.dirty = "1"; });
+    input.addEventListener("focus", () => input.select());
+    let t1 = null, t2 = null;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+    for (const [cls, dir] of [["up", 1], ["dn", -1]]) {
+      const btn = box.querySelector("." + cls);
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        stopDemo();
+        spec.step(dir); apply();
+        t1 = setTimeout(() => { t2 = setInterval(() => { spec.step(dir); apply(); }, 90); }, 420);
+      });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
+    }
+  }
+  function forceSync(input) { input.blur(); syncControls(); input.focus(); }
 
   function drawComb() {
     const svg = $("comb");
@@ -193,8 +271,8 @@
       ["bw", "Bandwidth", fmt(ro.bw, 0), "Hz/Px", `dwell ${fmt(ro.dwell, 1)} µs (${cur.sel.k}×200 ns)`],
       ["tadc", "ADC duration", ms(ro.T, 3), "ms", "= 1 / BW"],
       ["es", "Echo spacing", ms(ro.es, 3), "ms", `= T_ADC + ${fmt(ro.gap, 0)} µs gap`],
-      ["g", "Readout amplitude", fmt(ro.G, 1), "mT/m", `Gmax ${HW.gMax} · ${fmt((ro.G / HW.gMax) * 100, 0)} %`],
-      ["rs", "Ramp sampling", fmt(ro.rampFraction * 100, 0), "%", ro.gmaxLimited ? "reduced (Gmax)" : "of the ADC"],
+      ["g", "G read", fmt(ro.G, 1), "mT/m", `Gmax ${HW.gMax} · ${fmt((ro.G / HW.gMax) * 100, 0)} %`],
+      ["rs", "Ramp sampled", fmt(ro.rampFraction * 100, 0), "%", ro.gmaxLimited ? "reduced (Gmax)" : "of the ADC"],
       ["f", "Acoustic f", fmt(ro.freq, 0), "Hz", "= 1 / (2·ES)"],
       ["etl", "Echo train", ms(seq.tTrain, 1), "ms", `${seq.linesMeasured} lines`],
     ];
@@ -608,6 +686,7 @@
   const LESSONS = [
     {
       id: "te",
+      tab: "routine",
       title: "Does a longer TE slow down the readout?",
       myth: "<b>Myth:</b> increasing TE stretches the EPI readout (longer echo spacing, lower bandwidth).",
       truth: "<b>Truth:</b> the readout is identical: same ES, ADC, amplitude and blips. The sequence only inserts a " +
@@ -621,6 +700,7 @@
     },
     {
       id: "es",
+      tab: "sequence",
       title: "Is the echo spacing simply 1/bandwidth?",
       myth: "<b>Myth:</b> bandwidth and echo spacing are the same thing (ES = 1/BW).",
       truth: "<b>Truth:</b> 1/BW is only the ADC duration. ES = T<sub>ADC</sub> + the ADC-off gap in which the blip is played. " +
@@ -634,6 +714,7 @@
     },
     {
       id: "gmax",
+      tab: "sequence",
       title: "Does higher bandwidth always shorten the echo spacing?",
       myth: "<b>Myth:</b> you can always push the bandwidth up to get a shorter echo spacing.",
       truth: "<b>Truth:</b> higher BW needs more amplitude (and more ramp sampling). Once the amplitude hits Gmax = 42 mT/m, " +
@@ -647,6 +728,7 @@
     },
     {
       id: "sparse",
+      tab: "sequence",
       title: "Can I choose any bandwidth I like?",
       myth: "<b>Myth:</b> the gaps in the bandwidth list come only from forbidden acoustic frequencies.",
       truth: "<b>Truth:</b> the pixel dwell time must be an integer multiple of 200 ns, so BW = 1/(N·k·200 ns). At high BW " +
@@ -661,6 +743,7 @@
     },
     {
       id: "mode",
+      tab: "sequence",
       title: "Is “Normal” gradient mode just weaker gradients?",
       myth: "<b>Myth:</b> switching to Normal makes the gradients weaker; Fast makes them stronger.",
       truth: "<b>Truth:</b> Gmax is 42 mT/m in both modes; only the slew rate differs (Normal = 80 %). With a slower slew the " +
@@ -704,6 +787,7 @@
         document.querySelectorAll(".lesson").forEach((x) => x.classList.remove("active"));
         d.classList.add("active", "open");
         activeLesson = l.id;
+        showTab(l.tab);
         l.demo();
         document.querySelector(".stats").scrollIntoView({ behavior: "smooth", block: "start" });
       };
@@ -727,13 +811,9 @@
   }
 
   function bind() {
-    $("te").addEventListener("input", (e) => { state.te = +e.target.value; render(); });
-    $("matrix").addEventListener("input", (e) => { state.matrix = +e.target.value; axisResetPending = true; render(); });
-    $("fov").addEventListener("input", (e) => { state.fov = +e.target.value; axisResetPending = true; render(); });
-    $("bw").addEventListener("input", (e) => { state.bwTarget = posToBw(+e.target.value); axisResetPending = true; render(); });
-    $("bwDown").onclick = () => stepBandwidth(-1);
-    $("bwUp").onclick = () => stepBandwidth(1);
-    document.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => { state.mode = b.dataset.mode; axisResetPending = true; render(); }));
+    document.querySelectorAll(".spin[data-spin]").forEach(bindSpin);
+    document.querySelectorAll(".ptabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+    $("mode").onchange = (e) => { state.mode = e.target.value; axisResetPending = true; render(); };
     $("accel").onchange = (e) => { state.accel = +e.target.value; axisResetPending = true; render(); };
     $("pf").onchange = (e) => { state.pf = +e.target.value; axisResetPending = true; render(); };
     $("strategy").onchange = (e) => { state.strategy = e.target.value; axisResetPending = true; render(); };
@@ -778,6 +858,7 @@
 
   readHash();
   bind();
+  showTab("sequence");
   buildLessons();
   render();
 })();

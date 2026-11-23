@@ -25,69 +25,78 @@
 
 <div class="layout">
 
-<!-- ================= Controls ================= -->
+<!-- ================= Controls: scanner-style protocol card ================= -->
 <aside class="controls" aria-label="Protocol parameters">
-  <h2>Protocol</h2>
-
-  <div class="ctl">
-    <label for="te">TE <b id="teVal"></b></label>
-    <input type="range" id="te" min="5" max="120" step="0.5">
-    <div class="hint" id="teHint"></div>
-  </div>
-
-  <div class="ctl">
-    <label for="matrix">Base resolution (matrix) <b id="matrixVal"></b></label>
-    <input type="range" id="matrix" min="64" max="256" step="2">
-  </div>
-
-  <div class="ctl">
-    <label for="fov">FOV read <b id="fovVal"></b></label>
-    <input type="range" id="fov" min="120" max="256" step="2">
-    <div class="hint" id="resHint"></div>
-  </div>
-
-  <div class="ctl">
-    <label for="bw">Bandwidth <b id="bwVal"></b></label>
-    <div class="bwrow">
-      <button type="button" id="bwDown" title="Next lower selectable bandwidth">−</button>
-      <input type="range" id="bw" min="0" max="1000" step="1">
-      <button type="button" id="bwUp" title="Next higher selectable bandwidth">+</button>
+  <div class="pcard">
+    <div class="ptabs" role="tablist">
+      <button type="button" role="tab" data-tab="routine">Routine</button>
+      <button type="button" role="tab" data-tab="resolution">Resolution</button>
+      <button type="button" role="tab" data-tab="sequence">Sequence</button>
+      <button type="button" role="tab" data-tab="explorer">Explorer</button>
     </div>
-    <svg id="comb" class="comb" role="img" aria-label="Selectable bandwidth values"></svg>
-    <div class="hint" id="bwHint"></div>
-  </div>
+    <div class="pbadge" id="voxBadge"></div>
 
-  <div class="ctl">
-    <span class="lbl">Gradient mode</span>
-    <div class="seg" role="radiogroup" aria-label="Gradient mode">
-      <button type="button" data-mode="FAST" role="radio">Fast</button>
-      <button type="button" data-mode="NORMAL" role="radio">Normal</button>
+    <div class="ppage" data-page="routine" role="tabpanel">
+      <div class="prow"><label for="te">TE</label>
+        <div class="spin" data-spin="te"><input id="te" inputmode="decimal" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Increase TE"></button><button type="button" class="dn" aria-label="Decrease TE"></button></div></div>
+        <span class="unit">ms</span></div>
+      <div class="prow"><label for="fov">FoV read</label>
+        <div class="spin" data-spin="fov"><input id="fov" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Increase FoV"></button><button type="button" class="dn" aria-label="Decrease FoV"></button></div></div>
+        <span class="unit">mm</span></div>
+      <div class="prow"><label>FoV phase</label>
+        <div class="spin ro"><input id="fovPhase" readonly tabindex="-1"></div>
+        <span class="unit">%</span></div>
+      <div class="pnote" id="teHint"></div>
     </div>
-    <div class="hint" id="modeHint"></div>
-  </div>
 
-  <details class="adv">
-    <summary>More options</summary>
-    <div class="ctl">
-      <label for="accel">iPAT (GRAPPA) factor</label>
-      <select id="accel"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    <div class="ppage" data-page="resolution" role="tabpanel">
+      <div class="prow"><label for="matrix">Base resolution</label>
+        <div class="spin" data-spin="matrix"><input id="matrix" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Increase base resolution"></button><button type="button" class="dn" aria-label="Decrease base resolution"></button></div></div>
+        <span class="unit"></span></div>
+      <div class="prow"><label>Phase resolution</label>
+        <div class="spin ro"><input id="phaseRes" readonly tabindex="-1" value="100"></div>
+        <span class="unit">%</span></div>
+      <div class="prow"><label for="pf">Phase partial Fourier</label>
+        <div class="psel"><select id="pf">
+          <option value="1">Off</option><option value="0.875">7/8</option>
+          <option value="0.75">6/8</option><option value="0.625">5/8</option>
+        </select></div></div>
+      <div class="prow"><label for="accel">Accel. factor PE</label>
+        <div class="psel"><select id="accel"><option>1</option><option>2</option><option>3</option><option>4</option></select></div></div>
+      <div class="pnote" id="resHint"></div>
     </div>
-    <div class="ctl">
-      <label for="pf">Phase partial Fourier</label>
-      <select id="pf">
-        <option value="1">Off</option><option value="0.875">7/8</option>
-        <option value="0.75">6/8</option><option value="0.625">5/8</option>
-      </select>
+
+    <div class="ppage" data-page="sequence" role="tabpanel">
+      <div class="prow"><label>Sequence Name</label><span class="pval">ep2d_explorer</span></div>
+      <div class="prow"><label for="bw">Bandwidth</label>
+        <div class="spin" data-spin="bw"><input id="bw" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Next higher selectable bandwidth"></button><button type="button" class="dn" aria-label="Next lower selectable bandwidth"></button></div></div>
+        <span class="unit">Hz/Px</span></div>
+      <div class="prow comb-row"><span></span><svg id="comb" class="comb" role="img" aria-label="Selectable bandwidth values"></svg></div>
+      <div class="prow"><label>Echo Spacing</label>
+        <div class="spin ro"><input id="esOut" readonly tabindex="-1"><div class="arr"><button type="button" class="up" disabled tabindex="-1"></button><button type="button" class="dn" disabled tabindex="-1"></button></div></div>
+        <span class="unit"><span class="pchk" title="On the scanner this lets you type an echo spacing; here it is computed from the bandwidth"></span> ms</span></div>
+      <div class="prow"><label for="mode">Gradient Mode</label>
+        <div class="psel"><select id="mode"><option value="FAST">Fast</option><option value="NORMAL">Normal</option></select></div></div>
+      <div class="prow"><label>EPI Factor</label>
+        <div class="spin ro"><input id="epiFactor" readonly tabindex="-1"><div class="arr"><button type="button" class="up" disabled tabindex="-1"></button><button type="button" class="dn" disabled tabindex="-1"></button></div></div>
+        <span class="unit"></span></div>
+      <div class="pnote" id="bwHint"></div>
+      <div class="pnote" id="modeHint"></div>
     </div>
-    <div class="ctl">
-      <label for="strategy">Readout logic at Gmax</label>
-      <select id="strategy">
-        <option value="ep2d">Cap at Gmax, reduce ramp sampling (ep2d-like)</option>
-        <option value="ep3d">Strict: reject if ramp-sampled G &gt; Gmax</option>
-      </select>
+
+    <div class="ppage" data-page="explorer" role="tabpanel">
+      <div class="prow"><label for="strategy">Logic at Gmax</label>
+        <div class="psel"><select id="strategy">
+          <option value="ep2d">Reduce ramp sampling</option>
+          <option value="ep3d">Strict (reject)</option>
+        </select></div></div>
+      <div class="prow"><label for="ghost">Ghost other mode</label>
+        <label class="pcheck"><input type="checkbox" id="ghost" checked><span></span></label></div>
+      <div class="pnote">“Reduce ramp sampling” = ep2d-like behaviour at Gmax (blog Fig. 6). “Strict” rejects any bandwidth whose ramp-sampled amplitude exceeds Gmax. The ghost overlays the other gradient mode in the readout zoom and charts.</div>
     </div>
-    <label class="chk"><input type="checkbox" id="ghost" checked> Show other gradient mode as ghost</label>
-  </details>
+
+    <div class="pstatus" id="pstatus"></div>
+  </div>
 
   <div class="hw">
     <h3>Terra.X limits used</h3>
