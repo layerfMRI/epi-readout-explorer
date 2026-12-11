@@ -141,7 +141,7 @@
     $("modeHint").textContent = `${HW.short} · ${modeName(state.mode)}: slew ${HW.slew[state.mode]} T/m/s (${modeName(OTHER[state.mode])}: ${HW.slew[OTHER[state.mode]]}) · Gmax ${HW.gMax} mT/m`;
 
     const st = ro.status === "ok" ? "" : ` · <span class="bad">${ro.reason}</span>`;
-    $("pstatus").innerHTML = `<span>TE <b>${ms(seq.te, 1)}</b> ms</span><span>BW <b>${fmt(ro.bw, 0)}</b> Hz/Px</span>` +
+    $("pstatus").innerHTML = `<span>TE <b>${ms(seq.te, 1)}</b> ms (min ${ms(seq.teMin, 1)})</span><span>BW <b>${fmt(ro.bw, 0)}</b> Hz/Px</span>` +
       `<span>ES <b>${ms(ro.es, 2)}</b> ms</span><span>G <b>${fmt(ro.G, 1)}</b> mT/m</span>` +
       `<span>${modeName(state.mode)}</span><span>${HW.short}</span>${st}`;
   }
@@ -292,8 +292,6 @@
   function drawStats() {
     const { ro, seq } = cur;
     const items = [
-      ["te", "TE", ms(seq.te, 1), "ms", `min ${ms(seq.teMin, 1)} ms`],
-      ["bw", "Bandwidth", fmt(ro.bw, 0), "Hz/Px", `dwell ${fmt(ro.dwell, 1)} µs (${cur.sel.k}×200 ns)`],
       ["tadc", "ADC duration", ms(ro.T, 3), "ms", "= 1 / BW"],
       ["es", "Echo spacing", ms(ro.es, 3), "ms", `= T_ADC + ${fmt(ro.gap, 0)} µs gap`],
       ["g", "G read", fmt(ro.G, 1), "mT/m", `Gmax ${HW.gMax} · ${fmt((ro.G / HW.gMax) * 100, 0)} %`],
@@ -432,8 +430,8 @@
     clear(svg);
     const ro = cur.ro, rOther = cur.roOther;
     const compact = (svg.clientWidth || svg.parentNode.clientWidth || 800) < 560;
-    const H = compact ? 348 : 330, L = compact ? 44 : 56, R = compact ? 10 : 70, T = 40;
-    const plotB = 236, adcY = 258, adcH = 18;
+    const H = compact ? 306 : 330, L = compact ? 44 : 56, R = compact ? 10 : 70, T = compact ? 34 : 40;
+    const plotB = compact ? 204 : 236, adcY = compact ? 224 : 258, adcH = compact ? 16 : 18;
     const W = sizeSvg(svg, H);
     const span = compact
       ? Math.max(1400, 2.2 * Math.max(ro.es, state.ghost ? rOther.es : 0))
@@ -584,18 +582,18 @@
     const c = modeColor(state.mode);
     const sw = (inner) => `<svg width="14" height="14" viewBox="-7 -7 14 14">${inner}</svg>`;
     box.innerHTML =
-      `<span>${sw(`<circle r="4" fill="${c}"/>`)}selectable (${modeName(state.mode)})</span>` +
-      `<span>${sw(`<circle r="3.5" fill="none" stroke="var(--bad)" stroke-width="1.5"/>`)}blocked: acoustic resonance</span>` +
-      `<span>${sw(`<path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="var(--off)" stroke-width="1.5"/>`)}not possible: needs &gt; Gmax</span>` +
-      `<span>${sw(`<rect x="-6" y="-5" width="12" height="10" fill="var(--band)"/>`)}forbidden echo spacing</span>` +
-      (state.ghost ? `<span>${sw(`<circle r="2.5" fill="${modeColor(OTHER[state.mode])}" opacity="0.6"/>`)}${modeName(OTHER[state.mode])} mode</span>` : "");
+      `<span>${sw(`<circle r="4" fill="${c}"/>`)}${modeName(state.mode)}: selectable</span>` +
+      `<span>${sw(`<circle r="3.5" fill="none" stroke="var(--bad)" stroke-width="1.5"/>`)}acoustic block</span>` +
+      `<span>${sw(`<path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="var(--off)" stroke-width="1.5"/>`)}needs &gt; Gmax</span>` +
+      `<span>${sw(`<rect x="-6" y="-5" width="12" height="10" fill="var(--band)"/>`)}forbidden ES</span>` +
+      (state.ghost ? `<span>${sw(`<circle r="2.5" fill="${modeColor(OTHER[state.mode])}" opacity="0.6"/>`)}${modeName(OTHER[state.mode])} mode (ghost)</span>` : "");
   }
 
   function drawESChart() {
     const svg = $("esChart");
     clear(svg);
     const compact = (svg.clientWidth || svg.parentNode.clientWidth || 800) < 560;
-    const H = compact ? 250 : 270, L = compact ? 44 : 56, R = compact ? 10 : 110, T = 14, B = 40;
+    const H = compact ? 220 : 270, L = compact ? 44 : 56, R = compact ? 10 : 110, T = 14, B = 40;
     const W = sizeSvg(svg, H);
     const { xb, xMin, xMax } = bwAxis(W, L, R);
     const nX = compact ? 4 : 8, ax = compact ? 10 : 14;
@@ -659,7 +657,7 @@
     const svg = $("gChart");
     clear(svg);
     const compact = (svg.clientWidth || svg.parentNode.clientWidth || 800) < 560;
-    const H = compact ? 210 : 230, L = compact ? 44 : 56, R = compact ? 10 : 110, T = 14, B = 40;
+    const H = compact ? 180 : 230, L = compact ? 44 : 56, R = compact ? 10 : 110, T = 14, B = 40;
     const W = sizeSvg(svg, H);
     const { xb, xMin, xMax } = bwAxis(W, L, R);
     const nX = compact ? 4 : 8, ax = compact ? 10 : 14;
