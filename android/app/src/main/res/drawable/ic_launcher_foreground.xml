@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EPI readout trapezoids above two ADC windows (same motif as assets/icon.svg).
+     108dp adaptive-icon canvas; artwork kept inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path
+        android:pathData="M28,62 L33,44 L41,44 L46,62 L51,62 L56,44 L64,44 L69,62 L76,62"
+        android:strokeColor="#FFFFFF" android:strokeWidth="4"
+        android:strokeLineJoin="round" android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path android:pathData="M31,69 h12 v5 h-12 z" android:fillColor="#EDA100" />
+    <path android:pathData="M54,69 h12 v5 h-12 z" android:fillColor="#EDA100" />
+</vector>

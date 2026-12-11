@@ -31,11 +31,32 @@ What students can see for themselves:
 The URL hash stores the protocol (e.g. `#te=25&n=128&fov=200&bw=1502&mode=FAST&r=3&sys=xr`; `sys` is `w60`, `xr` or `custom` with `sf`, `sn`, `gm`), so you can link to a
 specific example.
 
+## Android app
+
+**Download:** [epi-readout-explorer.apk](https://github.com/layerfMRI/epi-readout-explorer/releases/latest/download/epi-readout-explorer.apk)
+(all versions: [Releases](https://github.com/layerfMRI/epi-readout-explorer/releases)).
+
+Open the file on the phone and allow installing apps from that source (browser or file manager). Android 8.0
+or newer. The app bundles the same page, so it works offline and needs no permissions; the blog link opens in
+the browser.
+
+The APK is built by GitHub Actions (`.github/workflows/android-apk.yml`) from `android/`, a small WebView
+wrapper that copies `index.html`, `css/`, `js/` and `assets/` into the APK. To publish a new version:
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1    # builds, signs and attaches the APK to a release
+```
+
+Releases are signed with the key stored in the repository secrets (`ANDROID_KEYSTORE_B64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Keep a backup of that keystore:
+Android only installs an update over an existing app if it is signed with the same key.
+
 ## Files
 
 - `index.html`, `css/style.css`, `js/app.js` – the page (no build step, no external libraries).
 - `js/epi-model.js` – the physics model (also runs under Node).
 - `tests/model.test.js` – sanity checks: `node tests/model.test.js`.
+- `android/` – Android WebView wrapper; built in CI.
 
 ## Run locally
 

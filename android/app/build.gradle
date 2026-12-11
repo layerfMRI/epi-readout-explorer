@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The web app (index.html, css/, js/, assets/) lives in the repository root and is
+// copied into the APK's assets at build time, so the app works fully offline.
+def webRoot = rootProject.file('..')
+def webOut = new File(project.buildDir, 'generated/webassets')
+
+def copyWebApp = tasks.register('copyWebApp', Copy) {
+    from(webRoot) {
+        include 'index.html', 'css/**', 'js/**', 'assets/**'
+    }
+    into new File(webOut, 'www')
+}
+
+android {
+    namespace 'org.layerfmri.epiexplorer'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'org.layerfmri.epiexplorer'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName System.getenv('VERSION_NAME') ?: '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('ANDROID_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    sourceSets {
+        main.assets.srcDir webOut
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild') { dependsOn copyWebApp }
