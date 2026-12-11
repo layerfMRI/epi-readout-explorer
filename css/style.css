@@ -52,9 +52,7 @@ a { color: var(--accent); }
 .layout { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 
-.controls {
-  position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto;
-}
+.controls { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (max-width: 900px) { .controls { position: static; max-height: none; } }
 .controls h2 { margin: 0 0 10px; font-size: 15px; }
 .controls h3 { margin: 0 0 6px; font-size: 13px; color: var(--ink2); font-weight: 600; }
@@ -221,3 +219,9 @@ select { width: 100%; margin-top: 4px; }
 .pstatus b { color: #fff; font-weight: 600; }
 .pstatus .bad { color: #ff8a80; }
 .hw { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+
+/* graphs collected in the left column under the protocol card */
+.side-plots { display: flex; flex-direction: column; gap: 14px; }
+.side-plots .card { padding: 12px 12px 10px; }
+.side-plots .card-h { flex-direction: column; align-items: flex-start; gap: 2px; }
+.controls .pcard { margin-bottom: 0; }

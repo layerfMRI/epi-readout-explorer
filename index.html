@@ -103,6 +103,25 @@
     <div class="pstatus" id="pstatus"></div>
   </div>
 
+  <div class="side-plots">
+  <section class="card">
+    <div class="card-h">
+      <h2>Readout zoom</h2>
+      <span class="note">Echoes around the k-space centre · fixed ±48 mT/m axis</span>
+    </div>
+    <svg id="zoom" class="plot" role="img" aria-label="Zoom on EPI readout gradient, blips and ADC"></svg>
+  </section>
+  <section class="card">
+    <div class="card-h">
+      <h2>All selectable bandwidths</h2>
+      <span class="note">For this resolution · click a dot to select it</span>
+    </div>
+    <div class="legend" id="legendES"></div>
+    <svg id="esChart" class="plot" role="img" aria-label="Echo spacing versus bandwidth"></svg>
+    <svg id="gChart" class="plot" role="img" aria-label="Readout gradient amplitude versus bandwidth"></svg>
+  </section>
+  </div>
+
   <div class="hw">
     <h3 id="hwTitle">Limits used</h3>
     <ul id="hwList"></ul>
@@ -122,23 +141,7 @@
     <svg id="seq" class="plot" role="img" aria-label="EPI sequence timing diagram"></svg>
   </section>
 
-  <section class="card">
-    <div class="card-h">
-      <h2>Readout zoom — echoes around the k-space centre</h2>
-      <span class="note">Fixed amplitude axis: compare heights across settings</span>
-    </div>
-    <svg id="zoom" class="plot" role="img" aria-label="Zoom on EPI readout gradient, blips and ADC"></svg>
-  </section>
 
-  <section class="card">
-    <div class="card-h">
-      <h2>Every selectable bandwidth for this resolution</h2>
-      <span class="note">Click a dot to select it</span>
-    </div>
-    <div class="legend" id="legendES"></div>
-    <svg id="esChart" class="plot" role="img" aria-label="Echo spacing versus bandwidth"></svg>
-    <svg id="gChart" class="plot" role="img" aria-label="Readout gradient amplitude versus bandwidth"></svg>
-  </section>
 
   <section class="card lessons">
     <div class="card-h"><h2>Myth or truth? Try it</h2></div>

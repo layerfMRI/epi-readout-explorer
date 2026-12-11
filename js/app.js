@@ -431,10 +431,13 @@
     const svg = $("zoom");
     clear(svg);
     const ro = cur.ro, rOther = cur.roOther;
-    const H = 330, L = 56, R = 70, T = 40;
+    const compact = (svg.clientWidth || svg.parentNode.clientWidth || 800) < 560;
+    const H = compact ? 348 : 330, L = compact ? 44 : 56, R = compact ? 10 : 70, T = 40;
     const plotB = 236, adcY = 258, adcH = 18;
     const W = sizeSvg(svg, H);
-    const span = Math.max(3000, 2.5 * ro.es, state.ghost ? 2.5 * rOther.es : 0);
+    const span = compact
+      ? Math.max(1400, 2.2 * Math.max(ro.es, state.ghost ? rOther.es : 0))
+      : Math.max(3000, 2.5 * ro.es, state.ghost ? 2.5 * rOther.es : 0);
     const xt = (t) => L + ((t + span / 2) / span) * (W - L - R);
     const gMaxAx = 48;
     const yg = (g) => T + ((gMaxAx - g) / (2 * gMaxAx)) * (plotB - T);
@@ -444,19 +447,21 @@
       el("line", { x1: L, x2: W - R, y1: yg(g), y2: yg(g), stroke: g === 0 ? "var(--axis)" : "var(--grid)" }, svg);
       el("text", { x: L - 6, y: yg(g) + 4, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, g);
     }
-    el("text", { x: 14, y: (T + plotB) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 14 ${(T + plotB) / 2})`, "text-anchor": "middle" }, svg, "gradient [mT/m]");
+    const ax = compact ? 10 : 14;
+    el("text", { x: ax, y: (T + plotB) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 ${ax} ${(T + plotB) / 2})`, "text-anchor": "middle" }, svg, "gradient [mT/m]");
     for (const s of [1, -1]) {
       el("line", { x1: L, x2: W - R, y1: yg(s * HW.gMax), y2: yg(s * HW.gMax), stroke: "var(--bad)", "stroke-dasharray": "5 4", "stroke-width": 1 }, svg);
     }
-    el("text", { x: W - R + 4, y: yg(HW.gMax) + 4, "font-size": 11, fill: "var(--bad)" }, svg, `Gmax ${HW.gMax}`);
+    if (compact) el("text", { x: W - R, y: yg(HW.gMax) - 4, "font-size": 10.5, fill: "var(--bad)", "text-anchor": "end" }, svg, `Gmax ${HW.gMax}`);
+    else el("text", { x: W - R + 4, y: yg(HW.gMax) + 4, "font-size": 11, fill: "var(--bad)" }, svg, `Gmax ${HW.gMax}`);
 
     // time ticks (relative to centre echo, ms)
-    for (const tk of niceTicks(-span / 2000, span / 2000, 8)) {
+    for (const tk of niceTicks(-span / 2000, span / 2000, compact ? 5 : 8)) {
       const xx = xt(tk * 1000);
       el("line", { x1: xx, x2: xx, y1: adcY + adcH + 2, y2: adcY + adcH + 6, stroke: "var(--axis)" }, svg);
       el("text", { x: xx, y: adcY + adcH + 18, "font-size": 11, fill: "var(--muted)", "text-anchor": "middle" }, svg, tk);
     }
-    el("text", { x: W - R, y: H - 4, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, "time relative to k-space-centre echo [ms]");
+    el("text", { x: W - R, y: adcY + adcH + 32, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, compact ? "time [ms], 0 = k-space centre" : "time relative to k-space-centre echo [ms]");
 
     const clip = el("clipPath", { id: "zclip" }, el("defs", {}, svg));
     el("rect", { x: L, y: 0, width: W - L - R, height: H }, clip);
@@ -537,19 +542,24 @@
     }
 
     // legend
-    const lg = el("g", { transform: `translate(${L},${H - 22})` }, svg);
-    let lx = 0;
+    const lg = el("g", { transform: `translate(${compact ? 8 : L},${adcY + adcH + (compact ? 50 : 34)})` }, svg);
+    let lx = 0, ly = 0;
+    const room = W - (compact ? 16 : L + R);
+    const place = (wItem) => { if (lx > 0 && lx + wItem > room) { lx = 0; ly += 16; } };
     const item = (color, label, dash) => {
-      el("line", { x1: lx, x2: lx + 18, y1: -4, y2: -4, stroke: color, "stroke-width": 2.2, "stroke-dasharray": dash || null }, lg);
-      const t = el("text", { x: lx + 23, y: 0, "font-size": 11, fill: "var(--ink2)" }, lg, label);
-      lx += 30 + label.length * 6.2;
+      const wItem = 30 + label.length * 6.2;
+      place(wItem);
+      el("line", { x1: lx, x2: lx + 18, y1: ly - 4, y2: ly - 4, stroke: color, "stroke-width": 2.2, "stroke-dasharray": dash || null }, lg);
+      const t = el("text", { x: lx + 23, y: ly, "font-size": 11, fill: "var(--ink2)" }, lg, label);
+      lx += wItem;
       return t;
     };
     item(modeColor(state.mode), `Gr (${modeName(state.mode)})`);
     item("var(--gp)", "Gp blips");
     if (state.ghost) item(modeColor(rOther.mode), `Gr ${modeName(rOther.mode)} (ghost${rOther.status === "gmax" ? ", not possible" : ""})`, "4 3");
-    el("rect", { x: lx, y: -10, width: 14, height: 9, fill: "var(--adc)", rx: 2 }, lg);
-    el("text", { x: lx + 19, y: 0, "font-size": 11, fill: "var(--ink2)" }, lg, "ADC");
+    place(44);
+    el("rect", { x: lx, y: ly - 10, width: 14, height: 9, fill: "var(--adc)", rx: 2 }, lg);
+    el("text", { x: lx + 19, y: ly, "font-size": 11, fill: "var(--ink2)" }, lg, "ADC");
   }
 
   function bracket(parent, x0, x1, y, label, color, below) {
@@ -584,9 +594,11 @@
   function drawESChart() {
     const svg = $("esChart");
     clear(svg);
-    const H = 270, L = 56, R = 110, T = 14, B = 40;
+    const compact = (svg.clientWidth || svg.parentNode.clientWidth || 800) < 560;
+    const H = compact ? 250 : 270, L = compact ? 44 : 56, R = compact ? 10 : 110, T = 14, B = 40;
     const W = sizeSvg(svg, H);
     const { xb, xMin, xMax } = bwAxis(W, L, R);
+    const nX = compact ? 4 : 8, ax = compact ? 10 : 14;
     const yMaxMs = Math.max(1.6, (cur.ro.es / 1000) * 1.25);
     const ye = (es) => T + (1 - es / 1000 / yMaxMs) * (H - T - B);
 
@@ -595,24 +607,26 @@
       if (b.esMin / 1000 > yMaxMs) continue;
       const y0 = ye(Math.min(b.esMax, yMaxMs * 1000)), y1 = ye(b.esMin);
       el("rect", { x: L, y: y0, width: W - L - R, height: y1 - y0, fill: "var(--band)" }, svg);
-      el("text", { x: W - R + 6, y: (y0 + y1) / 2 + 4, "font-size": 10.5, fill: "var(--bad)" }, svg, `${b.f} ± ${b.bw / 2} Hz`);
+      if (compact) el("text", { x: L + 4, y: (y0 + y1) / 2 + 4, "font-size": 10, fill: "var(--bad)" }, svg, `${b.f} ± ${b.bw / 2} Hz`);
+      else el("text", { x: W - R + 6, y: (y0 + y1) / 2 + 4, "font-size": 10.5, fill: "var(--bad)" }, svg, `${b.f} ± ${b.bw / 2} Hz`);
     }
     // grid & axes
     for (const v of niceTicks(0, yMaxMs, 6)) {
       el("line", { x1: L, x2: W - R, y1: ye(v * 1000), y2: ye(v * 1000), stroke: "var(--grid)" }, svg);
       el("text", { x: L - 6, y: ye(v * 1000) + 4, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, v);
     }
-    for (const v of niceTicks(xMin, xMax, 8)) {
+    for (const v of niceTicks(xMin, xMax, nX)) {
       el("text", { x: xb(v), y: H - B + 16, "font-size": 11, fill: "var(--muted)", "text-anchor": "middle" }, svg, v);
     }
     el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--axis)" }, svg);
-    el("text", { x: 14, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 14 ${(T + H - B) / 2})`, "text-anchor": "middle" }, svg, "echo spacing [ms]");
+    el("text", { x: ax, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 ${ax} ${(T + H - B) / 2})`, "text-anchor": "middle" }, svg, "echo spacing [ms]");
     el("text", { x: W - R, y: H - 4, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, "bandwidth [Hz/Px]");
 
     // absolute Gmax limit
     const xa = xb(cur.absMax);
     el("line", { x1: xa, x2: xa, y1: T, y2: H - B, stroke: "var(--bad)", "stroke-dasharray": "5 4" }, svg);
-    el("text", { x: xa + 4, y: T + 10, "font-size": 10.5, fill: "var(--bad)" }, svg, `γ̄·Gmax·Δx = ${fmt(cur.absMax, 0)}`);
+    const right = xa + 140 > W;
+    el("text", { x: right ? xa - 4 : xa + 4, y: T + 10, "font-size": 10.5, fill: "var(--bad)", "text-anchor": right ? "end" : "start" }, svg, `γ̄·Gmax·Δx = ${fmt(cur.absMax, 0)}`);
 
     // other mode (ghost)
     if (state.ghost) {
@@ -644,22 +658,25 @@
   function drawGChart() {
     const svg = $("gChart");
     clear(svg);
-    const H = 230, L = 56, R = 110, T = 14, B = 40;
+    const compact = (svg.clientWidth || svg.parentNode.clientWidth || 800) < 560;
+    const H = compact ? 210 : 230, L = compact ? 44 : 56, R = compact ? 10 : 110, T = 14, B = 40;
     const W = sizeSvg(svg, H);
     const { xb, xMin, xMax } = bwAxis(W, L, R);
-    const yMaxG = 50;
+    const nX = compact ? 4 : 8, ax = compact ? 10 : 14;
+    const yMaxG = Math.max(50, Math.ceil((HW.gMax + 5) / 10) * 10);
     const yg = (g) => T + (1 - g / yMaxG) * (H - T - B);
-    for (const v of [0, 10, 20, 30, 40, 50]) {
+    for (const v of niceTicks(0, yMaxG, 5)) {
       el("line", { x1: L, x2: W - R, y1: yg(v), y2: yg(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)" }, svg);
       el("text", { x: L - 6, y: yg(v) + 4, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, v);
     }
-    for (const v of niceTicks(xMin, xMax, 8)) {
+    for (const v of niceTicks(xMin, xMax, nX)) {
       el("text", { x: xb(v), y: H - B + 16, "font-size": 11, fill: "var(--muted)", "text-anchor": "middle" }, svg, v);
     }
-    el("text", { x: 14, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 14 ${(T + H - B) / 2})`, "text-anchor": "middle" }, svg, "readout amplitude [mT/m]");
+    el("text", { x: ax, y: (T + H - B) / 2, "font-size": 11, fill: "var(--muted)", transform: `rotate(-90 ${ax} ${(T + H - B) / 2})`, "text-anchor": "middle" }, svg, "readout amplitude [mT/m]");
     el("text", { x: W - R, y: H - 4, "font-size": 11, fill: "var(--muted)", "text-anchor": "end" }, svg, "bandwidth [Hz/Px]");
     el("line", { x1: L, x2: W - R, y1: yg(HW.gMax), y2: yg(HW.gMax), stroke: "var(--bad)", "stroke-dasharray": "5 4" }, svg);
-    el("text", { x: W - R + 6, y: yg(HW.gMax) + 4, "font-size": 10.5, fill: "var(--bad)" }, svg, `Gmax ${HW.gMax} mT/m`);
+    if (compact) el("text", { x: L + 4, y: yg(HW.gMax) - 4, "font-size": 10.5, fill: "var(--bad)" }, svg, `Gmax ${HW.gMax} mT/m`);
+    else el("text", { x: W - R + 6, y: yg(HW.gMax) + 4, "font-size": 10.5, fill: "var(--bad)" }, svg, `Gmax ${HW.gMax} mT/m`);
     const xa = xb(cur.absMax);
     el("line", { x1: xa, x2: xa, y1: T, y2: H - B, stroke: "var(--bad)", "stroke-dasharray": "5 4" }, svg);
 
@@ -671,7 +688,8 @@
       const main = mode === state.mode;
       polyline(pts.map((r) => [xb(r.bw), yg(r.G)]), { stroke: modeColor(mode), "stroke-width": main ? 2 : 1.5, opacity: main ? 1 : 0.7, "stroke-linejoin": "round" }, svg);
       const last = pts[pts.length - 1];
-      el("text", { x: Math.min(W - R + 6, xb(last.bw) + 6), y: yg(last.G) + (main ? -6 : 12), "font-size": 11, "font-weight": main ? 600 : 400, fill: "var(--ink2)" }, svg, modeName(mode));
+      if (compact) el("text", { x: xb(last.bw) - 6, y: yg(last.G) + (main ? 16 : 30), "font-size": 11, "font-weight": main ? 600 : 400, fill: "var(--ink2)", "text-anchor": "end" }, svg, modeName(mode));
+      else el("text", { x: Math.min(W - R + 6, xb(last.bw) + 6), y: yg(last.G) + (main ? -6 : 12), "font-size": 11, "font-weight": main ? 600 : 400, fill: "var(--ink2)" }, svg, modeName(mode));
     }
     const s = cur.sel;
     el("circle", { cx: xb(s.bw), cy: yg(s.G), r: 6, fill: "none", stroke: "var(--ink)", "stroke-width": 2 }, svg);
