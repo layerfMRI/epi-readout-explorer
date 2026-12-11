@@ -52,6 +52,6 @@ Settings → Pages → *Deploy from a branch* → `main` / root. `.nojekyll` is 
 Hardware constants are at the top of `js/epi-model.js` (`SYSTEMS`). The readout design: shortest triangular
 PE blip → the readout ramps through the blip and the rest of the ramp is sampled. The default (ep2d-like) logic
 searches the 10 µs raster for the shortest echo spacing that keeps the moment 1/(γ̄Δx) under the ADC within
-the slew rate and Gmax; at Gmax the flat top grows and less ramp is sampled. The strict option uses the
-closed-form SBBCleanEPI-style calculation and rejects anything above Gmax. In both cases, echo spacings with
-f = 1/(2·ES) inside a resonance band are blocked. The excitation and prephasers are schematic. This is an educational approximation, not a scanner simulator.
+the slew rate and Gmax; at Gmax the flat top grows and less ramp is sampled. (The model also keeps a
+closed-form SBBCleanEPI-style variant, `strategy: "ep3d"`, which rejects anything above Gmax; the page does
+not expose it.) Echo spacings with f = 1/(2·ES) inside a resonance band are blocked. The excitation and prephasers are schematic. This is an educational approximation, not a scanner simulator.

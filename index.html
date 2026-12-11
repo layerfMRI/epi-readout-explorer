@@ -32,7 +32,6 @@
       <button type="button" role="tab" data-tab="routine">Routine</button>
       <button type="button" role="tab" data-tab="resolution">Resolution</button>
       <button type="button" role="tab" data-tab="sequence">Sequence</button>
-      <button type="button" role="tab" data-tab="explorer">Explorer</button>
     </div>
     <div class="pbadge" id="voxBadge"></div>
 
@@ -70,8 +69,8 @@
       <div class="prow"><label>Sequence Name</label><span class="pval">ep2d_explorer</span></div>
       <div class="prow"><label for="system">System</label>
         <div class="psel"><select id="system">
-          <option value="terraxW60">Terra.X (W60 amp.)</option>
-          <option value="terraXR">Terra (XR amp.)</option>
+          <option value="terraxW60">Terra.X W60</option>
+          <option value="terraXR">Terra XR</option>
           <option value="custom">Custom…</option>
         </select></div></div>
       <div class="custom-rows" id="customRows" hidden>
@@ -99,17 +98,6 @@
         <span class="unit"></span></div>
       <div class="pnote" id="bwHint"></div>
       <div class="pnote" id="modeHint"></div>
-    </div>
-
-    <div class="ppage" data-page="explorer" role="tabpanel">
-      <div class="prow"><label for="strategy">Logic at Gmax</label>
-        <div class="psel"><select id="strategy">
-          <option value="ep2d">Reduce ramp sampling</option>
-          <option value="ep3d">Strict (reject)</option>
-        </select></div></div>
-      <div class="prow"><label for="ghost">Ghost other mode</label>
-        <label class="pcheck"><input type="checkbox" id="ghost" checked><span></span></label></div>
-      <div class="pnote">“Reduce ramp sampling” = ep2d-like behaviour at Gmax (blog Fig. 6). “Strict” rejects any bandwidth whose ramp-sampled amplitude exceeds Gmax. The ghost overlays the other gradient mode in the readout zoom and charts.</div>
     </div>
 
     <div class="pstatus" id="pstatus"></div>

@@ -9,7 +9,9 @@
   // ---------------------------------------------------------------- state
   const state = {
     te: 25, matrix: 128, fov: 200, bwTarget: 1502, mode: "FAST",
-    accel: 3, pf: 1, strategy: "ep2d", ghost: true,
+    accel: 3, pf: 1,
+    strategy: "ep2d",   // at Gmax: reduce ramp sampling (ep2d-like); fixed
+    ghost: true,        // always overlay the other gradient mode
     system: "terraxW60", custom: { slewFast: 250, slewNormal: 200, gMax: 42 },
   };
   let cur = null;            // derived results of the last render
@@ -125,8 +127,6 @@
     renderHwList();
     $("accel").value = String(state.accel);
     $("pf").value = String(state.pf);
-    $("strategy").value = state.strategy;
-    $("ghost").checked = state.ghost;
     $("voxBadge").textContent = `Acquisition: ${fmt(ro.dx, 2)}×${fmt(ro.dx, 2)} mm`;
 
     const th = $("teHint");
@@ -746,9 +746,8 @@
         "the sequence has to sample less ramp: the ADC-off gap grows and ES gets <i>longer</i> again. The hard limit is " +
         "BW<sub>max</sub> = γ̄·Gmax·Δx, where the ADC sits only on the flat top.",
       demo() {
-        state.strategy = "ep2d";
         const ok = okSorted().filter((r) => r.bw >= cur.absMax * 0.55);
-        animate(ok.map((r) => ({ bwTarget: r.bw, strategy: "ep2d" })), 500);
+        animate(ok.map((r) => ({ bwTarget: r.bw })), 500);
       },
     },
     {
@@ -775,9 +774,8 @@
         "ramps carry less area, so for the <i>same</i> bandwidth Normal needs a <i>higher</i> amplitude, and blips and ES get " +
         "longer. Fast mode therefore uses a lower peak amplitude for the same readout. The dashed ghost shows the other mode.",
       demo() {
-        state.ghost = true;
         const seqs = [];
-        for (let i = 0; i < 6; i++) seqs.push({ mode: i % 2 ? "FAST" : "NORMAL", ghost: true });
+        for (let i = 0; i < 6; i++) seqs.push({ mode: i % 2 ? "FAST" : "NORMAL" });
         animate(seqs, 1300);
       },
     },
@@ -848,8 +846,6 @@
     $("mode").onchange = (e) => { state.mode = e.target.value; axisResetPending = true; render(); };
     $("accel").onchange = (e) => { state.accel = +e.target.value; axisResetPending = true; render(); };
     $("pf").onchange = (e) => { state.pf = +e.target.value; axisResetPending = true; render(); };
-    $("strategy").onchange = (e) => { state.strategy = e.target.value; axisResetPending = true; render(); };
-    $("ghost").onchange = (e) => { state.ghost = e.target.checked; render(); };
     $("themeBtn").onclick = () => {
       const rootEl = document.documentElement;
       const dark = rootEl.dataset.theme ? rootEl.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -883,7 +879,6 @@
     set("te", num("te")); set("matrix", num("n")); set("fov", num("fov")); set("bwTarget", num("bw"));
     set("accel", num("r")); set("pf", num("pf"));
     if (h.get("mode") === "NORMAL" || h.get("mode") === "FAST") state.mode = h.get("mode");
-    if (h.get("logic") === "ep3d") state.strategy = "ep3d";
     const sys = { w60: "terraxW60", xr: "terraXR", custom: "custom" }[h.get("sys")];
     if (sys) state.system = sys;
     if (sys === "custom") {
@@ -895,7 +890,7 @@
   }
   function writeHash() {
     const h = `te=${state.te}&n=${state.matrix}&fov=${state.fov}&bw=${Math.round(cur.sel.bw)}&mode=${state.mode}` +
-      `&r=${state.accel}` + (state.pf < 1 ? `&pf=${state.pf}` : "") + (state.strategy === "ep3d" ? "&logic=ep3d" : "") +
+      `&r=${state.accel}` + (state.pf < 1 ? `&pf=${state.pf}` : "") +
       `&sys=${{ terraxW60: "w60", terraXR: "xr", custom: "custom" }[state.system]}` +
       (state.system === "custom" ? `&sf=${state.custom.slewFast}&sn=${state.custom.slewNormal}&gm=${state.custom.gMax}` : "");
     history.replaceState(null, "", "#" + h);
