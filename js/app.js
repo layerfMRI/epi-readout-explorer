@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const M = window.EPIModel;
-  const HW = M.TERRA_X;
+  let HW = M.TERRA_X;
   const SVGNS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
 
@@ -10,6 +10,7 @@
   const state = {
     te: 25, matrix: 128, fov: 200, bwTarget: 1502, mode: "FAST",
     accel: 3, pf: 1, strategy: "ep2d", ghost: true,
+    system: "terraxW60", custom: { slewFast: 250, slewNormal: 200, gMax: 42 },
   };
   let cur = null;            // derived results of the last render
   let seqAxisEnd = 0;        // sticky time axis of the sequence diagram
@@ -80,7 +81,11 @@
     }
     return best || comb[comb.length - 1];
   }
+  function systemOf() {
+    return state.system === "custom" ? M.customSystem(state.custom) : M.SYSTEMS[state.system] || M.TERRA_X;
+  }
   function compute() {
+    HW = systemOf();
     const comb = M.bandwidthComb(params(), HW);
     const combOther = M.bandwidthComb(params(OTHER[state.mode]), HW);
     const sel = pickBandwidth(comb, state.bwTarget);
@@ -110,6 +115,14 @@
     $("esOut").value = ms(ro.es, 2);
     $("epiFactor").value = state.matrix;
     $("mode").value = state.mode;
+    $("system").value = state.system;
+    $("customRows").hidden = state.system !== "custom";
+    setField("slewFast", state.custom.slewFast);
+    setField("slewNormal", state.custom.slewNormal);
+    setField("gmaxIn", state.custom.gMax);
+    $("sysName").textContent = `7T ${HW.name}`;
+    $("hwTitle").textContent = `Limits used: ${HW.short}`;
+    renderHwList();
     $("accel").value = String(state.accel);
     $("pf").value = String(state.pf);
     $("strategy").value = state.strategy;
@@ -125,12 +138,12 @@
       `Measured lines: ${seq.linesMeasured} (${seq.linesBefore} before k-space centre).`;
     const req = Math.abs(sel.bw - state.bwTarget) > 0.5 ? `Requested ${fmt(state.bwTarget, 0)} → nearest selectable. ` : "";
     $("bwHint").textContent = `${req}Dwell ${fmt(sel.dwell, 1)} µs = ${sel.k} × 200 ns. ▲▼ step to the next selectable value; the strip shows all of them.`;
-    $("modeHint").textContent = `${modeName(state.mode)}: slew ${HW.slew[state.mode]} T/m/s · Gmax ${HW.gMax} mT/m`;
+    $("modeHint").textContent = `${HW.short} · ${modeName(state.mode)}: slew ${HW.slew[state.mode]} T/m/s (${modeName(OTHER[state.mode])}: ${HW.slew[OTHER[state.mode]]}) · Gmax ${HW.gMax} mT/m`;
 
     const st = ro.status === "ok" ? "" : ` · <span class="bad">${ro.reason}</span>`;
     $("pstatus").innerHTML = `<span>TE <b>${ms(seq.te, 1)}</b> ms</span><span>BW <b>${fmt(ro.bw, 0)}</b> Hz/Px</span>` +
       `<span>ES <b>${ms(ro.es, 2)}</b> ms</span><span>G <b>${fmt(ro.G, 1)}</b> mT/m</span>` +
-      `<span>${modeName(state.mode)}</span>${st}`;
+      `<span>${modeName(state.mode)}</span><span>${HW.short}</span>${st}`;
   }
 
   // ---- protocol-card tabs and spin boxes
@@ -159,6 +172,18 @@
     matrix: {
       step(dir) { state.matrix = Math.min(RANGES.matrix[1], Math.max(RANGES.matrix[0], state.matrix + 2 * dir)); },
       set(v) { state.matrix = Math.min(RANGES.matrix[1], Math.max(RANGES.matrix[0], Math.round(v / 2) * 2)); },
+    },
+    slewFast: {
+      step(dir) { this.set(state.custom.slewFast + 10 * dir); },
+      set(v) { state.custom.slewFast = Math.min(400, Math.max(50, Math.round(v))); },
+    },
+    slewNormal: {
+      step(dir) { this.set(state.custom.slewNormal + 10 * dir); },
+      set(v) { state.custom.slewNormal = Math.min(400, Math.max(50, Math.round(v))); },
+    },
+    gmaxIn: {
+      step(dir) { this.set(state.custom.gMax + dir); },
+      set(v) { state.custom.gMax = Math.min(120, Math.max(10, Math.round(v))); },
     },
     bw: {
       step(dir) {
@@ -717,7 +742,7 @@
       tab: "sequence",
       title: "Does higher bandwidth always shorten the echo spacing?",
       myth: "<b>Myth:</b> you can always push the bandwidth up to get a shorter echo spacing.",
-      truth: "<b>Truth:</b> higher BW needs more amplitude (and more ramp sampling). Once the amplitude hits Gmax = 42 mT/m, " +
+      truth: "<b>Truth:</b> higher BW needs more amplitude (and more ramp sampling). Once the amplitude hits Gmax (42 mT/m for EPI on the Terra), " +
         "the sequence has to sample less ramp: the ADC-off gap grows and ES gets <i>longer</i> again. The hard limit is " +
         "BW<sub>max</sub> = γ̄·Gmax·Δx, where the ADC sits only on the flat top.",
       demo() {
@@ -746,7 +771,7 @@
       tab: "sequence",
       title: "Is “Normal” gradient mode just weaker gradients?",
       myth: "<b>Myth:</b> switching to Normal makes the gradients weaker; Fast makes them stronger.",
-      truth: "<b>Truth:</b> Gmax is 42 mT/m in both modes; only the slew rate differs (Normal = 80 %). With a slower slew the " +
+      truth: "<b>Truth:</b> Gmax is the same in both modes; only the slew rate differs (Terra.X W60: 250 vs 200 T/m/s; Terra XR: 200 vs 160 T/m/s). With a slower slew the " +
         "ramps carry less area, so for the <i>same</i> bandwidth Normal needs a <i>higher</i> amplitude, and blips and ES get " +
         "longer. Fast mode therefore uses a lower peak amplitude for the same readout. The dashed ghost shows the other mode.",
       demo() {
@@ -813,6 +838,13 @@
   function bind() {
     document.querySelectorAll(".spin[data-spin]").forEach(bindSpin);
     document.querySelectorAll(".ptabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+    $("system").onchange = (e) => {
+      if (e.target.value === "custom" && state.system !== "custom") {
+        const base = systemOf();
+        state.custom = { slewFast: base.slew.FAST, slewNormal: base.slew.NORMAL, gMax: base.gMax };
+      }
+      state.system = e.target.value; axisResetPending = true; render();
+    };
     $("mode").onchange = (e) => { state.mode = e.target.value; axisResetPending = true; render(); };
     $("accel").onchange = (e) => { state.accel = +e.target.value; axisResetPending = true; render(); };
     $("pf").onchange = (e) => { state.pf = +e.target.value; axisResetPending = true; render(); };
@@ -829,13 +861,18 @@
 
     const bands = M.forbiddenEchoSpacings(HW);
     $("bandText").textContent = bands.map((b) => `${b.f} ± ${b.bw / 2} Hz → ES ${ms(b.esMin, 2)}–${ms(b.esMax, 2)} ms`).join("; ");
+
+  }
+
+  function renderHwList() {
+    const bands = M.forbiddenEchoSpacings(HW);
     $("hwList").innerHTML = [
       `Gmax ${HW.gMax} mT/m (Fast and Normal)`,
       `Slew Fast ${HW.slew.FAST} T/m/s, Normal ${HW.slew.NORMAL} T/m/s`,
       `Gradient raster ${HW.gradRaster} µs`,
       `Pixel dwell ${HW.dwellMin}–${HW.dwellMax} µs in ${HW.dwellIncrement * 1000} ns steps`,
       ...bands.map((b) => `Resonance ${b.f} ± ${b.bw / 2} Hz → ES ${ms(b.esMin, 2)}–${ms(b.esMax, 2)} ms blocked`),
-    ].map((s) => `<li>${s}</li>`).join("");
+    ].map((x) => `<li>${x}</li>`).join("");
   }
 
   // read initial state from URL hash (shareable links)
@@ -847,10 +884,20 @@
     set("accel", num("r")); set("pf", num("pf"));
     if (h.get("mode") === "NORMAL" || h.get("mode") === "FAST") state.mode = h.get("mode");
     if (h.get("logic") === "ep3d") state.strategy = "ep3d";
+    const sys = { w60: "terraxW60", xr: "terraXR", custom: "custom" }[h.get("sys")];
+    if (sys) state.system = sys;
+    if (sys === "custom") {
+      const c = state.custom;
+      if (num("sf") !== undefined) c.slewFast = num("sf");
+      if (num("sn") !== undefined) c.slewNormal = num("sn");
+      if (num("gm") !== undefined) c.gMax = num("gm");
+    }
   }
   function writeHash() {
     const h = `te=${state.te}&n=${state.matrix}&fov=${state.fov}&bw=${Math.round(cur.sel.bw)}&mode=${state.mode}` +
-      `&r=${state.accel}` + (state.pf < 1 ? `&pf=${state.pf}` : "") + (state.strategy === "ep3d" ? "&logic=ep3d" : "");
+      `&r=${state.accel}` + (state.pf < 1 ? `&pf=${state.pf}` : "") + (state.strategy === "ep3d" ? "&logic=ep3d" : "") +
+      `&sys=${{ terraxW60: "w60", terraXR: "xr", custom: "custom" }[state.system]}` +
+      (state.system === "custom" ? `&sf=${state.custom.slewFast}&sn=${state.custom.slewNormal}&gm=${state.custom.gMax}` : "");
     history.replaceState(null, "", "#" + h);
   }
   const _render = render;

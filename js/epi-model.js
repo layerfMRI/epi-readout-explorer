@@ -26,11 +26,9 @@
 
   const GAMMA_BAR = 42.577478518e6; // Hz/T
 
-  // SIEMENS MAGNETOM Terra.X (7T) — values supplied for this training tool.
-  const TERRA_X = {
-    name: "MAGNETOM Terra.X (7T)",
-    gMax: 42,                         // mT/m, identical in all gradient modes
-    slew: { FAST: 250, NORMAL: 200 }, // T/m/s  (NORMAL = 80% of FAST)
+  // Shared 7T Terra platform properties (ADC clock, raster, acoustic resonances).
+  const TERRA_COMMON = {
+    gMax: 42,                         // mT/m for EPI, identical in all gradient modes
     gradRaster: 10,                   // µs, gradient raster time (GRT)
     dwellIncrement: 0.2,              // µs, pixel dwell-time increment
     dwellMin: 2.0,                    // µs, shortest pixel dwell time
@@ -42,6 +40,35 @@
       { f: 367, bw: 55 },
     ],
   };
+
+  // Selectable gradient systems. Slew rates in T/m/s.
+  const SYSTEMS = {
+    terraxW60: Object.assign({}, TERRA_COMMON, {
+      id: "terraxW60",
+      name: "MAGNETOM Terra.X, W60 amplifiers",
+      short: "Terra.X (W60)",
+      slew: { FAST: 250, NORMAL: 200 },
+    }),
+    terraXR: Object.assign({}, TERRA_COMMON, {
+      id: "terraXR",
+      name: "MAGNETOM Terra, XR amplifiers (or Terra.X without W60)",
+      short: "Terra (XR)",
+      slew: { FAST: 200, NORMAL: 160 },
+    }),
+  };
+
+  /** Build a system from user values, starting from the Terra platform. */
+  function customSystem(o) {
+    return Object.assign({}, TERRA_COMMON, {
+      id: "custom",
+      name: "Custom gradient system",
+      short: "Custom",
+      gMax: o.gMax,
+      slew: { FAST: o.slewFast, NORMAL: o.slewNormal },
+    });
+  }
+
+  const TERRA_X = SYSTEMS.terraxW60;   // default
 
   const ceilGRT = (t, grt) => Math.ceil(t / grt - 1e-9) * grt;
 
@@ -117,42 +144,56 @@
       }
     }
 
-    // 3) Amplitude with ramp sampling, and slew relaxation if the ramp would
-    //    become shorter than the blip needs.
-    let rise = R;
-    const gReq = G0 + (tRS > 0 ? (tRS * tRS) / (T * R) : 0);
-    let gmaxLimited = false;
-    let G;
-    let ramp;
-    if (p.strategy !== "ep3d" && G0 <= gMax && (disc < 0 || gReq > gMax)) {
-      // Product-like (ep2d): run at Gmax and sample only as much ramp as the
-      // moment allows. The ADC-free gap grows beyond the blip -> longer ES.
-      //   M = Gmax·T − tRS²/R   ->   tRS = sqrt(R·(Gmax·T − M))
-      gmaxLimited = true;
-      rampSampling = true;
-      ramp = ceilGRT(R * gMax, grt);
-      tRS = Math.floor(Math.sqrt(R * (gMax * T - M)) / grt) * grt;
-      tRS = Math.max(0, Math.min(tRS, ramp - tBlipRamp));
-      if (tRS === 0) rampSampling = false;
-      G = gMax;
-    } else {
+    let G, ramp, flat;
+    if (p.strategy === "ep3d") {
+      // 3) Amplitude with ramp sampling, and slew relaxation if the ramp would
+      //    become shorter than the blip needs (closed form as in SBBCleanEPI).
+      let rise = R;
+      const gReq = G0 + (tRS > 0 ? (tRS * tRS) / (T * R) : 0);
       if (ceilGRT(gReq * R, grt) - tRS < tBlipRamp) {
         rise = (tBlipRamp + tRS) / gReq;
       }
       G = G0 + (tRS * tRS) / (T * rise);
       ramp = ceilGRT(rise * G, grt);
+      // 4) Put the trapezoid on the gradient raster.
+      flat = ceilGRT(T + ramp - 2 * tRS, grt) - ramp;
+    } else {
+      // ep2d-like: shortest echo spacing on the gradient raster such that
+      //   - the ADC-off gap (es - T) fits the blip,
+      //   - the slew rate is not exceeded,
+      //   - the amplitude stays <= Gmax.
+      // Among equal echo spacings the shortest ramp (= full slew) wins.
+      // When Gmax binds, the flat top grows and less ramp is sampled.
+      const rampMax = ceilGRT(gMax * R, grt) + 2 * grt;
+      let best = null;
+      for (let rp = grt; rp <= rampMax; rp += grt) {
+        let ft = Math.max(0, ceilGRT(T + 2 * tBlipRamp - 2 * rp - 1e-6, grt));
+        for (let n = 0; n < 2000; n++, ft += grt) {
+          const es = 2 * rp + ft;
+          if (best && es >= best.es) break;
+          const a0 = (es - T) / 2;
+          const g = M / trapMoment(rp, ft, 1, a0, a0 + T);
+          if (g <= gMax + 1e-9 && g * R <= rp + 1e-6) { best = { rp, ft, g, es }; break; }
+        }
+      }
+      if (best) {
+        ramp = best.rp; flat = best.ft; G = best.g;
+      } else {                           // impossible: even a flat top at Gmax is too weak
+        ramp = ceilGRT(G0 * R, grt); flat = ceilGRT(T, grt); G = G0;
+      }
     }
 
-    // 4) Put the trapezoid on the gradient raster.
-    const duration = ceilGRT(T + ramp - 2 * tRS, grt); // ramp-up + flat top
-    const flat = duration - ramp;
+    const duration = ramp + flat;        // ramp-up + flat top
     const adcOff = (flat - T) / 2;       // < 0 means ADC starts on the ramp
     const es = duration + ramp;          // echo spacing = one full lobe
+    tRS = Math.max(0, -adcOff);
+    rampSampling = adcOff < 0;
 
     // 5) Rescale amplitude so that the moment under the ADC is exact.
     const adcStart = ramp + adcOff;
     const unit = trapMoment(ramp, flat, 1, adcStart, adcStart + T);
     G = M / unit;
+    const gmaxLimited = p.strategy !== "ep3d" && es - T > 2 * tBlipRamp + grt + 1e-6 && G > 0.9 * gMax;
 
     // 6) The blip fills the ADC-free gap between two readouts.
     const gap = es - T;
@@ -180,7 +221,7 @@
     return {
       mode: p.mode, matrix: N, fov: p.fov, dwell: p.dwell, accel,
       bw: 1e6 / T, dx, T, M, G0, G, gMax,
-      slew: S, slewUsed, rise,
+      slew: S, slewUsed,
       ramp, flat, duration, adcOff, adcStart, es,
       tRS, rampSampling, rampFraction, gAtAdcStart, gmaxLimited,
       strategy: p.strategy === "ep3d" ? "ep3d" : "ep2d",
@@ -281,7 +322,7 @@
   }
 
   const api = {
-    GAMMA_BAR, TERRA_X,
+    GAMMA_BAR, TERRA_X, SYSTEMS, customSystem,
     readoutMoment, forbiddenEchoSpacings, shortestLobe, trapMoment,
     designReadout, bandwidthComb, absoluteMaxBandwidth, designSequence,
   };

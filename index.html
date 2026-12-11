@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EPI readout explorer — Myths of basic EPI</title>
-<meta name="description" content="Interactive training tool: how TE, resolution, bandwidth and gradient mode shape the EPI readout on a 7T MAGNETOM Terra.X.">
+<meta name="description" content="Interactive training tool: how TE, resolution, bandwidth and gradient mode shape the EPI readout on a 7T MAGNETOM Terra / Terra.X.">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -15,7 +15,7 @@
   <div>
     <h1>EPI readout explorer</h1>
     <p class="sub">What the EPI sequence actually does when you change TE, resolution, bandwidth and gradient mode.
-      Hardware limits of a <b>7T MAGNETOM Terra.X</b>. Part of
+      Hardware limits: <b id="sysName">7T MAGNETOM Terra.X</b>. Part of
       <a href="https://layerfmri.com/2025/09/19/epimyths/" target="_blank" rel="noopener">Myths of basic EPI</a>.</p>
   </div>
   <div class="theme">
@@ -68,6 +68,23 @@
 
     <div class="ppage" data-page="sequence" role="tabpanel">
       <div class="prow"><label>Sequence Name</label><span class="pval">ep2d_explorer</span></div>
+      <div class="prow"><label for="system">System</label>
+        <div class="psel"><select id="system">
+          <option value="terraxW60">Terra.X (W60 amp.)</option>
+          <option value="terraXR">Terra (XR amp.)</option>
+          <option value="custom">Custom…</option>
+        </select></div></div>
+      <div class="custom-rows" id="customRows" hidden>
+        <div class="prow"><label for="slewFast">Slew rate Fast</label>
+          <div class="spin" data-spin="slewFast"><input id="slewFast" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Increase"></button><button type="button" class="dn" aria-label="Decrease"></button></div></div>
+          <span class="unit">T/m/s</span></div>
+        <div class="prow"><label for="slewNormal">Slew rate Normal</label>
+          <div class="spin" data-spin="slewNormal"><input id="slewNormal" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Increase"></button><button type="button" class="dn" aria-label="Decrease"></button></div></div>
+          <span class="unit">T/m/s</span></div>
+        <div class="prow"><label for="gmaxIn">Gmax (EPI)</label>
+          <div class="spin" data-spin="gmaxIn"><input id="gmaxIn" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Increase"></button><button type="button" class="dn" aria-label="Decrease"></button></div></div>
+          <span class="unit">mT/m</span></div>
+      </div>
       <div class="prow"><label for="bw">Bandwidth</label>
         <div class="spin" data-spin="bw"><input id="bw" inputmode="numeric" autocomplete="off"><div class="arr"><button type="button" class="up" aria-label="Next higher selectable bandwidth"></button><button type="button" class="dn" aria-label="Next lower selectable bandwidth"></button></div></div>
         <span class="unit">Hz/Px</span></div>
@@ -99,7 +116,7 @@
   </div>
 
   <div class="hw">
-    <h3>Terra.X limits used</h3>
+    <h3 id="hwTitle">Limits used</h3>
     <ul id="hwList"></ul>
   </div>
 </aside>
@@ -151,7 +168,7 @@
         10 µs gradient raster). The ADC is switched off only while the blip plays.</li>
       <li><b>Ramp sampling.</b> All remaining ramp time is sampled; the amplitude is raised so the area still fits.
         Hence ES = T<sub>ADC</sub> + blip gap, <i>not</i> 1/BW.</li>
-      <li><b>Gmax.</b> If this needs more than 42 mT/m, the amplitude is capped and less ramp is sampled, so the
+      <li><b>Gmax.</b> If this needs more than Gmax (42 mT/m for EPI on the Terra), the amplitude is capped and less ramp is sampled, so the
         ADC-free gap and the echo spacing grow. The absolute maximum is BW<sub>max</sub> = γ̄ · Gmax · Δx (flat top
         only, no ramp sampling).</li>
       <li><b>Acoustics.</b> A readout train with echo spacing ES has a fundamental frequency f = 1/(2·ES). Echo

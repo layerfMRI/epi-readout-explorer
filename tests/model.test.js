@@ -53,4 +53,27 @@ const s2 = M.designSequence(Object.assign({ mode: "FAST", dwell: 5.2, te: s1.teM
 ok(s2.ro.es === s1.ro.es && s2.ro.G === s1.ro.G && s2.tTrain === s1.tTrain, "readout identical for longer TE");
 ok(Math.abs(s2.fill - s1.fill - (s2.te - s1.te)) < 1e-6, "TE increase == fill increase");
 
+// Gradient systems: Terra XR (200/160 T/m/s) vs Terra.X W60 (250/200 T/m/s).
+const W60 = M.SYSTEMS.terraxW60, XR = M.SYSTEMS.terraXR;
+ok(XR.slew.FAST === 200 && XR.slew.NORMAL === 160 && XR.gMax === 42, "XR limits");
+ok(W60.slew.FAST === 250 && W60.slew.NORMAL === 200 && W60.gMax === 42, "W60 limits");
+const minES = (sys, mode) => Math.min(...M.bandwidthComb(Object.assign({ mode }, base), sys)
+  .filter((r) => r.status !== "gmax").map((r) => r.es));
+ok(minES(W60, "FAST") < minES(W60, "NORMAL"), "W60: Fast shorter min ES than Normal");
+ok(minES(XR, "FAST") < minES(XR, "NORMAL"), "XR: Fast shorter min ES than Normal");
+ok(minES(W60, "FAST") < minES(XR, "FAST"), "W60 Fast shorter min ES than XR Fast");
+// Same slew (W60 Normal == XR Fast == 200 T/m/s) -> identical readout.
+for (const r of M.bandwidthComb(Object.assign({ mode: "NORMAL" }, base), W60)) {
+  const q = M.designReadout(Object.assign({}, base, { mode: "FAST", dwell: r.dwell }), XR);
+  ok(q.es === r.es && Math.abs(q.G - r.G) < 1e-9, `W60 Normal == XR Fast at ${r.bw.toFixed(0)}`);
+}
+// For every system and mode: slew and Gmax respected.
+for (const sys of [W60, XR, M.customSystem({ slewFast: 300, slewNormal: 120, gMax: 60 })]) {
+  for (const mode of ["FAST", "NORMAL"]) {
+    for (const r of M.bandwidthComb(Object.assign({ mode }, base), sys).filter((r) => r.status !== "gmax")) {
+      ok(r.G <= sys.gMax + 1e-9 && r.slewUsed <= sys.slew[mode] + 1e-6, `${sys.id} ${mode} limits at ${r.bw.toFixed(0)}`);
+    }
+  }
+}
+
 console.log(`${n} checks passed`);
